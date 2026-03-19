@@ -1,0 +1,40 @@
+{% extends 'quiz/base.html' %}
+{% block title %}Create Set – FlashCard{% endblock %}
+{% block content %}
+<div class="page-wrap">
+	<div style="max-width:520px;margin:0 auto">
+		<div class="page-header">
+			<h1>{% if form.instance.pk %}Edit Set{% else %}Create New Set{% endif %}</h1>
+			<p>Group your flashcards into a study deck</p>
+		</div>
+		<div class="card">
+			<form method="post">
+				{% csrf_token %}
+				{% if form.errors %}
+				<div class="alert alert-error" style="margin-bottom:16px">
+					{% for f,errs in form.errors.items %}{% for e in errs %}<div>{{ f|title }}: {{ e }}</div>{% endfor %}{% endfor %}
+				</div>
+				{% endif %}
+				<div class="form-group">
+					<label>Set Name</label>
+					{{ form.name }}
+				</div>
+				<div class="form-group">
+					<label>Description <span style="color:var(--muted);font-weight:400">(optional)</span></label>
+					{{ form.description }}
+				</div>
+				<div class="form-group">
+					<label>Color Theme</label>
+					{{ form.color }}
+				</div>
+				<div style="display:flex;gap:12px;margin-top:24px">
+					<button type="submit" class="btn btn-primary" style="flex:1">
+						{% if form.instance.pk %}Save Changes{% else %}Create Set{% endif %}
+					</button>
+					<a href="{% url 'flashcard_set_list' %}" class="btn btn-ghost">Cancel</a>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+{% endblock %}

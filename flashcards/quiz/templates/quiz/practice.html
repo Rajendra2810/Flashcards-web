@@ -1,0 +1,136 @@
+{% extends 'quiz/base.html' %}
+{% block title %}Practice – FlashCard{% endblock %}
+{% block content %}
+<div class="page-wrap" style="max-width:640px">
+	<div class="page-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+		<div>
+			<h1>Practice Card</h1>
+			<p>Flip the card to see the answer, then mark your response</p>
+		</div>
+		<div style="display:flex;gap:8px;align-items:center">
+			🔥 Streak: <strong>{{ streak }}</strong> &nbsp; 🏆 Best: <strong>{{ best_streak }}</strong>
+		</div>
+	</div>
+
+	<!-- 3D Flip Card -->
+	<div class="flip-scene" style="height:260px;margin-bottom:20px">
+		<div class="flip-card" id="practiceCard" onclick="flipCard(this)" style="height:260px">
+			<!-- Front: Question -->
+			<div class="flip-face flip-front">
+				<div class="flip-label">Click to flip</div>
+				<div style="font-size:20px;line-height:1.4">{{ q.text }}</div>
+				{% if q.question_image %}
+				<img src="{{ q.question_image.url }}" style="max-width:260px;border-radius:10px;margin-top:14px" />
+				{% endif %}
+				{% if q.question_audio %}
+				<audio controls style="margin-top:12px"><source src="{{ q.question_audio.url }}"></audio>
+				{% endif %}
+				{% if q.category %}
+				<span class="cat-badge" style="background:{{ q.category.color }};margin-top:14px">{{ q.category.name }}</span>
+				{% endif %}
+			</div>
+			<!-- Back: Answer -->
+			<div class="flip-face flip-back">
+				<div class="flip-label" style="color:var(--accent)">Answer</div>
+				{% if q.type == 'text' %}
+					<div style="font-size:20px">{{ q.answer_text }}</div>
+				{% else %}
+					<div style="text-align:left;width:100%">
+						<div style="font-size:15px;margin-bottom:6px">
+							{% if q.correct_option == 'a' %}<strong style="color:#10b981">🅐 {{ q.option_a }} ✓</strong>{% else %}A. {{ q.option_a }}{% endif %}
+						</div>
+						<div style="font-size:15px;margin-bottom:6px">
+							{% if q.correct_option == 'b' %}<strong style="color:#10b981">🅑 {{ q.option_b }} ✓</strong>{% else %}B. {{ q.option_b }}{% endif %}
+						</div>
+						<div style="font-size:15px;margin-bottom:6px">
+							{% if q.correct_option == 'c' %}<strong style="color:#10b981">🅒 {{ q.option_c }} ✓</strong>{% else %}C. {{ q.option_c }}{% endif %}
+						</div>
+						<div style="font-size:15px">
+							{% if q.correct_option == 'd' %}<strong style="color:#10b981">🅓 {{ q.option_d }} ✓</strong>{% else %}D. {{ q.option_d }}{% endif %}
+						</div>
+					</div>
+				{% endif %}
+				{% if q.answer_image %}
+				<img src="{{ q.answer_image.url }}" style="max-width:240px;border-radius:10px;margin-top:12px" />
+				{% endif %}
+				{% if q.answer_audio %}
+				<audio controls style="margin-top:12px"><source src="{{ q.answer_audio.url }}"></audio>
+				{% endif %}
+			</div>
+		</div>
+	</div>
+
+	<!-- Answer form -->
+	{% if q.type == 'text' %}
+	<div class="card">
+		<form method="post" action="{% url 'check_answer' q.pk %}">
+			{% csrf_token %}
+			<label>Your Answer</label>
+			<input type="text" name="answer" class="form-control" placeholder="Type your answer…" autofocus autocomplete="off" style="margin-bottom:16px"/>
+			<button type="submit" class="btn btn-primary" style="width:100%">Submit Answer</button>
+		</form>
+	</div>
+	{% else %}
+	<div class="card">
+		<form method="post" action="{% url 'check_answer' q.pk %}">
+			{% csrf_token %}
+			<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
+				<label style="display:flex;align-items:center;gap:8px;padding:12px;border:2px solid var(--border);border-radius:10px;cursor:pointer;font-weight:400;margin:0;transition:border-color .15s" onmouseenter="this.style.borderColor='var(--accent)'" onmouseleave="this.style.borderColor='var(--border)'">
+					<input type="radio" name="answer" value="a" style="accent-color:var(--accent)"> <span><strong>A.</strong> {{ q.option_a }}</span>
+				</label>
+				<label style="display:flex;align-items:center;gap:8px;padding:12px;border:2px solid var(--border);border-radius:10px;cursor:pointer;font-weight:400;margin:0;transition:border-color .15s" onmouseenter="this.style.borderColor='var(--accent)'" onmouseleave="this.style.borderColor='var(--border)'">
+					<input type="radio" name="answer" value="b" style="accent-color:var(--accent)"> <span><strong>B.</strong> {{ q.option_b }}</span>
+				</label>
+				<label style="display:flex;align-items:center;gap:8px;padding:12px;border:2px solid var(--border);border-radius:10px;cursor:pointer;font-weight:400;margin:0;transition:border-color .15s" onmouseenter="this.style.borderColor='var(--accent)'" onmouseleave="this.style.borderColor='var(--border)'">
+					<input type="radio" name="answer" value="c" style="accent-color:var(--accent)"> <span><strong>C.</strong> {{ q.option_c }}</span>
+				</label>
+				<label style="display:flex;align-items:center;gap:8px;padding:12px;border:2px solid var(--border);border-radius:10px;cursor:pointer;font-weight:400;margin:0;transition:border-color .15s" onmouseenter="this.style.borderColor='var(--accent)'" onmouseleave="this.style.borderColor='var(--border)'">
+					<input type="radio" name="answer" value="d" style="accent-color:var(--accent)"> <span><strong>D.</strong> {{ q.option_d }}</span>
+				</label>
+			</div>
+			<button type="submit" class="btn btn-primary" style="width:100%">Submit Answer</button>
+		</form>
+	</div>
+	{% endif %}
+
+	<div style="display:flex;gap:10px;margin-top:8px">
+		<a href="{% url 'question_list' %}" class="btn btn-ghost" style="flex:1;justify-content:center">← Back to Cards</a>
+		<button class="star-btn" onclick="toggleFav(this,{{ q.pk }})" title="Bookmark">{{ q.is_favorite|yesno:'⭐,☆' }}</button>
+	</div>
+
+	<!-- AI Explanation Section (Hidden) -->
+	<div id="aiExplanation" class="card" style="display:none;margin-top:20px;border-color:var(--primary);background:var(--bg2)">
+		<div style="font-weight:700;color:var(--primary);margin-bottom:8px">🤖 AI Explanation</div>
+		<div id="aiExplainContent" style="font-size:14px;line-height:1.6"></div>
+	</div>
+</div>
+
+<script>
+function flipCard(el){ el.classList.toggle('flipped'); }
+const csrfToken='{{ csrf_token }}';
+function toggleFav(btn,pk){
+	fetch(`/favorite/${pk}/`,{method:'POST',headers:{'X-Requested-With':'XMLHttpRequest','X-CSRFToken':csrfToken}})
+		.then(r=>r.json()).then(d=>{btn.textContent=d.is_favorite?'⭐':'☆';});
+}
+
+async function askAiExplain(qPk, userAns) {
+	const div = document.getElementById('aiExplanation');
+	const content = document.getElementById('aiExplainContent');
+	div.style.display = 'block';
+	content.innerHTML = '<em>Generating explanation...</em>';
+	
+	try {
+		const formData = new FormData();
+		formData.append('question_id', qPk);
+		formData.append('user_answer', userAns);
+		formData.append('csrfmiddlewaretoken', csrfToken);
+		
+		const res = await fetch('{% url "ai_explain_ajax" %}', { method: 'POST', body: formData });
+		const data = await res.json();
+		content.innerText = data.explanation;
+	} catch(e) {
+		content.innerText = "Error: Could not get AI explanation.";
+	}
+}
+</script>
+{% endblock %}

@@ -1,0 +1,92 @@
+{% extends 'quiz/base.html' %}
+{% block title %}My Flashcards – FlashCard{% endblock %}
+{% block content %}
+<div class="page-wrap">
+	<div class="page-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+		<div>
+			<h1>My Flashcards</h1>
+			<p>All your cards in one place</p>
+		</div>
+		<div style="display:flex;gap:10px;flex-wrap:wrap">
+			<a href="{% url 'question_add' %}" class="btn btn-primary">＋ Add Card</a>
+			<a href="{% url 'flashcard_set_list' %}" class="btn btn-ghost">📚 Sets</a>
+		</div>
+	</div>
+
+	<!-- Filters -->
+	<div class="card" style="padding:16px 20px">
+		<form method="get" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+			<input class="form-control" name="q" placeholder="🔍 Search cards…" value="{{ search_q }}" style="flex:1;min-width:160px" />
+			<select name="cat" class="form-control" style="flex:0 1 200px">
+				<option value="">All Categories</option>
+				{% for c in categories %}
+					<option value="{{ c.pk }}" {% if cat_filter == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+				{% endfor %}
+			</select>
+			<label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:500;white-space:nowrap">
+				<input type="checkbox" name="fav" value="1" {% if fav_filter == '1' %}checked{% endif %} style="accent-color:var(--accent)"> ⭐ Favorites only
+			</label>
+			<button class="btn btn-primary btn-sm" type="submit">Filter</button>
+			<a href="{% url 'question_list' %}" class="btn btn-ghost btn-sm">Clear</a>
+		</form>
+	</div>
+
+	{% for q in questions %}
+	<div class="card">
+		<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+			<div style="flex:1">
+				<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+					{% if q.category %}
+					<span class="cat-badge" style="background:{{ q.category.color }}">{{ q.category.name }}</span>
+					{% endif %}
+					<span style="font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase">{{ q.get_type_display }}</span>
+					{% if q.difficulty >= 4 %}
+					<span style="font-size:11px;background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:20px;font-weight:600">Hard</span>
+					{% elif q.difficulty <= 2 %}
+					<span style="font-size:11px;background:#d1fae5;color:#065f46;padding:2px 8px;border-radius:20px;font-weight:600">Easy</span>
+					{% endif %}
+				</div>
+				<div style="font-weight:600;font-size:16px;margin-bottom:4px">{{ q.text }}</div>
+				{% if q.type == 'text' and q.answer_text %}
+				<div style="color:var(--text2);font-size:14px">→ {{ q.answer_text }}</div>
+				{% endif %}
+				<div style="margin-top:8px;font-size:12px;color:var(--muted)">
+					Accuracy: {{ q.accuracy }}% &bull; Reviewed {{ q.times_reviewed }} times
+					&bull; Next review: {% if q.next_review %}{{ q.next_review }}{% else %}Today{% endif %}
+				</div>
+			</div>
+			<div style="display:flex;gap:6px;align-items:center;flex-shrink:0;flex-wrap:wrap">
+				<!-- Favorite -->
+				<button class="star-btn" data-pk="{{ q.pk }}" title="Toggle favorite"
+					onclick="toggleFav(this,{{ q.pk }})">{{ q.is_favorite|yesno:'⭐,☆' }}</button>
+				<a href="{% url 'practice' q.pk %}" class="btn btn-success btn-sm">Practice</a>
+				<a href="{% url 'question_edit' q.pk %}" class="btn btn-ghost btn-sm">Edit</a>
+				<form action="{% url 'question_delete' q.pk %}" method="post" style="display:inline"
+					onsubmit="return confirm('Delete this card?')">
+					{% csrf_token %}
+					<button type="submit" class="btn btn-danger btn-sm">Delete</button>
+				</form>
+			</div>
+		</div>
+		{% if q.question_image %}
+		<img src="{{ q.question_image.url }}" style="max-width:200px;border-radius:10px;margin-top:10px" alt="Question image"/>
+		{% endif %}
+	</div>
+	{% empty %}
+	<div class="card" style="text-align:center;padding:48px">
+		<div style="font-size:48px;margin-bottom:12px">📭</div>
+		<div style="font-weight:700;font-size:18px;margin-bottom:8px">No flashcards found</div>
+		<div style="color:var(--text2);margin-bottom:20px">{% if search_q or fav_filter %}Try clearing the filters.{% else %}Create your first card to get started!{% endif %}</div>
+		<a href="{% url 'question_add' %}" class="btn btn-primary">＋ Add Flashcard</a>
+	</div>
+	{% endfor %}
+</div>
+
+<script>
+const csrfToken = '{{ csrf_token }}';
+function toggleFav(btn, pk){
+	fetch(`/favorite/${pk}/`, {method:'POST', headers:{'X-Requested-With':'XMLHttpRequest','X-CSRFToken':csrfToken}})
+		.then(r=>r.json()).then(d=>{ btn.textContent = d.is_favorite ? '⭐' : '☆'; });
+}
+</script>
+{% endblock %}

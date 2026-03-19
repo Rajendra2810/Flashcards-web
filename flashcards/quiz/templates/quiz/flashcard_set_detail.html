@@ -1,0 +1,98 @@
+{% extends 'quiz/base.html' %}
+{% block title %}{{ fs.name }} – FlashCard{% endblock %}
+{% block content %}
+<div class="page-wrap">
+	<div class="page-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+		<div>
+			<div style="display:flex;align-items:center;gap:10px">
+				<div style="width:14px;height:14px;border-radius:50%;background:{{ fs.color }}"></div>
+				<h1>{{ fs.name }}</h1>
+			</div>
+			{% if fs.description %}<p>{{ fs.description }}</p>{% endif %}
+		</div>
+		<div style="display:flex;gap:10px;flex-wrap:wrap">
+			<a href="{% url 'question_add' %}?cat={{ fs.pk }}" class="btn btn-primary">＋ Add Card</a>
+			<a href="{% url 'quiz_mode' %}?cat={{ fs.pk }}" class="btn btn-success">🎯 Quiz This Set</a>
+			<a href="{% url 'flashcard_set_list' %}" class="btn btn-ghost">← Back</a>
+		</div>
+	</div>
+
+	<!-- Stats row -->
+	<div style="display:flex;gap:14px;margin-bottom:24px;flex-wrap:wrap">
+		<div class="card" style="padding:14px 20px;margin:0;display:flex;gap:10px;align-items:center">
+			<span style="font-size:22px">🃏</span>
+			<div><div style="font-weight:700;font-size:20px">{{ cards|length }}</div><div style="font-size:13px;color:var(--text2)">Total Cards</div></div>
+		</div>
+		<div class="card" style="padding:14px 20px;margin:0;display:flex;gap:10px;align-items:center">
+			<span style="font-size:22px">⏰</span>
+			<div><div style="font-weight:700;font-size:20px">{{ fs.due_count }}</div><div style="font-size:13px;color:var(--text2)">Due for Review</div></div>
+		</div>
+	</div>
+
+	{% if cards %}
+	<!-- Flip card grid -->
+	<p style="color:var(--text2);font-size:14px;margin-bottom:16px">💡 Click any card to reveal the answer</p>
+	<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px">
+		{% for card in cards %}
+		<div>
+			<div class="flip-scene" style="height:200px">
+				<div class="flip-card" id="fc_{{ card.pk }}" onclick="flipCard(this)" style="height:200px">
+					<!-- Front: Question -->
+					<div class="flip-face flip-front">
+						<div class="flip-label">Question</div>
+						<div style="font-size:16px">{{ card.text }}</div>
+						{% if card.category %}
+						<span class="cat-badge" style="background:{{ card.category.color }};margin-top:12px">{{ card.category.name }}</span>
+						{% endif %}
+					</div>
+					<!-- Back: Answer -->
+					<div class="flip-face flip-back">
+						<div class="flip-label" style="color:var(--accent)">Answer</div>
+						{% if card.type == 'text' %}
+							<div style="font-size:16px">{{ card.answer_text }}</div>
+						{% else %}
+							<div style="font-size:14px;text-align:left;width:100%">
+								<div {% if card.correct_option == 'a' %}style="font-weight:700;color:#10b981"{% endif %}>🅐 {{ card.option_a }}</div>
+								<div {% if card.correct_option == 'b' %}style="font-weight:700;color:#10b981"{% endif %}>🅑 {{ card.option_b }}</div>
+								<div {% if card.correct_option == 'c' %}style="font-weight:700;color:#10b981"{% endif %}>🅒 {{ card.option_c }}</div>
+								<div {% if card.correct_option == 'd' %}style="font-weight:700;color:#10b981"{% endif %}>🅓 {{ card.option_d }}</div>
+							</div>
+						{% endif %}
+						{% if card.answer_image %}
+						<img src="{{ card.answer_image.url }}" style="max-width:90%;border-radius:8px;margin-top:10px" />
+						{% endif %}
+					</div>
+				</div>
+			</div>
+			<!-- Card actions below flip container -->
+			<div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap">
+				<button class="star-btn" onclick="toggleFav(this,{{ card.pk }})">{{ card.is_favorite|yesno:'⭐,☆' }}</button>
+				<a href="{% url 'practice' card.pk %}" class="btn btn-success btn-sm">Practice</a>
+				<a href="{% url 'question_edit' card.pk %}" class="btn btn-ghost btn-sm">Edit</a>
+				<form action="{% url 'question_delete' card.pk %}" method="post" style="display:inline" onsubmit="return confirm('Delete?')">
+					{% csrf_token %}
+					<button type="submit" class="btn btn-danger btn-sm">Delete</button>
+				</form>
+				<span style="margin-left:auto;font-size:12px;color:var(--muted)">{{ card.accuracy }}% acc.</span>
+			</div>
+		</div>
+		{% endfor %}
+	</div>
+	{% else %}
+	<div class="card" style="text-align:center;padding:48px">
+		<div style="font-size:48px;margin-bottom:12px">🃏</div>
+		<div style="font-weight:700;font-size:18px;margin-bottom:8px">No cards in this set yet</div>
+		<a href="{% url 'question_add' %}?cat={{ fs.pk }}" class="btn btn-primary">＋ Add First Card</a>
+	</div>
+	{% endif %}
+</div>
+
+<script>
+function flipCard(el){ el.classList.toggle('flipped'); }
+const csrfToken='{{ csrf_token }}';
+function toggleFav(btn,pk){
+	fetch(`/favorite/${pk}/`,{method:'POST',headers:{'X-Requested-With':'XMLHttpRequest','X-CSRFToken':csrfToken}})
+		.then(r=>r.json()).then(d=>{btn.textContent=d.is_favorite?'⭐':'☆';});
+}
+</script>
+{% endblock %}

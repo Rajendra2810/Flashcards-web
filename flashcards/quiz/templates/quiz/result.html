@@ -1,0 +1,84 @@
+{% extends 'quiz/base.html' %}
+{% block title %}Result – FlashCard{% endblock %}
+{% block content %}
+<div class="page-wrap" style="max-width:600px">
+	<div class="card" style="text-align:center;padding:40px">
+		{% if is_correct %}
+		<div style="font-size:64px;margin-bottom:12px">🎉</div>
+		<h2 style="font-size:26px;font-weight:800;color:#10b981;margin-bottom:8px">Correct!</h2>
+		<p style="color:var(--text2)">Great work! You got it right.</p>
+		{% else %}
+		<div style="font-size:64px;margin-bottom:12px">😅</div>
+		<h2 style="font-size:26px;font-weight:800;color:#ef4444;margin-bottom:8px">Not Quite</h2>
+		<p style="color:var(--text2)">Keep practicing – you'll get it next time!</p>
+		{% endif %}
+
+		{% if new_best %}
+		<div class="alert alert-success" style="margin:16px 0">🏆 New best streak: {{ best_streak }}!</div>
+		{% endif %}
+
+		<!-- Card review -->
+		<div style="background:var(--bg2);border-radius:14px;padding:20px;margin:20px 0;text-align:left">
+			<div style="font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Question</div>
+			<div style="font-weight:600;font-size:15px;margin-bottom:14px">{{ q.text }}</div>
+			<div style="font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Your Answer</div>
+			<div style="font-weight:500;color:{% if is_correct %}#10b981{% else %}#ef4444{% endif %};margin-bottom:10px">{{ user_answer }}</div>
+			{% if not is_correct %}
+			<div style="font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Correct Answer</div>
+			<div style="font-weight:600;color:#10b981;margin-bottom:14px">{{ correct }}</div>
+			
+			<button id="aiExplainBtn" class="btn btn-ghost" style="width:100%;border-color:var(--primary);color:var(--primary);justify-content:center">✨ Explain why I was wrong</button>
+			
+			<div id="aiExplanation" style="display:none;margin-top:16px;padding:14px;background:var(--surface);border-radius:10px;border:1px solid var(--primary);font-size:14px;line-height:1.6">
+				<div style="font-weight:700;color:var(--primary);margin-bottom:6px">🤖 AI Tutor Says:</div>
+				<div id="aiExplainContent"></div>
+			</div>
+			{% endif %}
+		</div>
+
+		<!-- Streak -->
+		<div style="display:flex;justify-content:center;gap:24px;margin-bottom:24px">
+			<div><div style="font-size:22px;font-weight:800;color:var(--accent)">{{ streak }}</div><div style="font-size:13px;color:var(--text2)">🔥 Current Streak</div></div>
+			<div><div style="font-size:22px;font-weight:800;color:#f59e0b">{{ best_streak }}</div><div style="font-size:13px;color:var(--text2)">🏆 Best Streak</div></div>
+		</div>
+
+		<!-- Actions -->
+		<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+			<a href="{% url 'practice' q.pk %}" class="btn btn-primary">Try Again</a>
+			<a href="{% url 'quiz_mode' %}" class="btn btn-success">🎯 Quiz Mode</a>
+			<a href="{% url 'question_list' %}" class="btn btn-ghost">← All Cards</a>
+			<a href="{% url 'dashboard' %}" class="btn btn-ghost">📊 Dashboard</a>
+		</div>
+	</div>
+</div>
+
+<script>
+const csrfToken='{{ csrf_token }}';
+document.addEventListener('DOMContentLoaded',()=>{
+	{% if is_correct %}
+	setTimeout(()=>window.flashFx&&window.flashFx.fireConfetti(70), 200);
+	{% else %}
+	const btn = document.getElementById('aiExplainBtn');
+	if(btn){
+		btn.onclick = async () => {
+			const expDiv = document.getElementById('aiExplanation');
+			const expContent = document.getElementById('aiExplainContent');
+			expDiv.style.display = 'block';
+			expContent.innerHTML = '<em>Consulting AI tutor...</em>';
+			
+			try {
+				const formData = new FormData();
+				formData.append('question_id', '{{ q.pk }}');
+				formData.append('user_answer', '{{ user_answer|escapejs }}');
+				formData.append('csrfmiddlewaretoken', csrfToken);
+				const res = await fetch('{% url "ai_explain_ajax" %}', { method: 'POST', body: formData });
+				const data = await res.json();
+				expContent.innerText = data.explanation;
+				btn.style.display = 'none';
+			} catch(e) { expContent.innerText = "Error fetching AI explanation."; }
+		};
+	}
+	{% endif %}
+});
+</script>
+{% endblock %}

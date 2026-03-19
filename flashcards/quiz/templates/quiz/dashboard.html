@@ -1,0 +1,100 @@
+{% extends 'quiz/base.html' %}
+{% block title %}Dashboard – FlashCard{% endblock %}
+{% block content %}
+<div class="page-wrap">
+	<div class="page-header">
+		<h1>📊 Study Dashboard</h1>
+		<p>Track your learning progress at a glance</p>
+	</div>
+
+	<!-- Stat Cards -->
+	<div class="stat-grid">
+		<div class="stat-card">
+			<div class="stat-icon" style="background:#ede9fe">🃏</div>
+			<div>
+				<div class="stat-value" style="color:var(--accent)">{{ total_cards }}</div>
+				<div class="stat-label">Total Flashcards</div>
+			</div>
+		</div>
+		<div class="stat-card">
+			<div class="stat-icon" style="background:#d1fae5">📖</div>
+			<div>
+				<div class="stat-value" style="color:#10b981">{{ studied_today }}</div>
+				<div class="stat-label">Studied Today</div>
+			</div>
+		</div>
+		<div class="stat-card">
+			<div class="stat-icon" style="background:#fef3c7">🎯</div>
+			<div>
+				<div class="stat-value" style="color:#f59e0b">{{ overall_accuracy }}%</div>
+				<div class="stat-label">Overall Accuracy</div>
+			</div>
+		</div>
+		<div class="stat-card">
+			<div class="stat-icon" style="background:#fee2e2">🔥</div>
+			<div>
+				<div class="stat-value" style="color:#ef4444">{{ streak }}</div>
+				<div class="stat-label">Day Streak</div>
+			</div>
+		</div>
+		<div class="stat-card">
+			<div class="stat-icon" style="background:#dbeafe">⏰</div>
+			<div>
+				<div class="stat-value" style="color:#3b82f6">{{ due_cards }}</div>
+				<div class="stat-label">Due for Review</div>
+			</div>
+		</div>
+		<div class="stat-card">
+			<div class="stat-icon" style="background:#fef9c3">⭐</div>
+			<div>
+				<div class="stat-value" style="color:#eab308">{{ favorites_count }}</div>
+				<div class="stat-label">Favorites</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Today's accuracy bar -->
+	<div class="card">
+		<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+			<div style="font-weight:700">Today's Accuracy</div>
+			<div style="font-weight:700;color:var(--accent)">{{ accuracy_today }}%</div>
+		</div>
+		<div class="progress-bar-wrap">
+			<div class="progress-bar-fill" style="width:{{ accuracy_today }}%;background:linear-gradient(90deg,#6366f1,#10b981)"></div>
+		</div>
+		<div style="font-size:13px;color:var(--text2);margin-top:8px">{{ studied_today }} card{{ studied_today|pluralize }} studied today</div>
+	</div>
+
+	<!-- Quick Actions -->
+	<div class="card">
+		<div style="font-weight:700;margin-bottom:14px">Quick Actions</div>
+		<div style="display:flex;gap:10px;flex-wrap:wrap">
+			{% if due_cards > 0 %}
+			<a href="{% url 'spaced_repetition_study' %}" class="btn btn-danger">⏰ Study {{ due_cards }} Due Card{{ due_cards|pluralize }}</a>
+			{% endif %}
+			<a href="{% url 'quiz_mode' %}" class="btn btn-success">🎯 Start Quiz</a>
+			<a href="{% url 'flashcard_set_list' %}" class="btn btn-primary">📚 Browse Sets</a>
+			<a href="{% url 'question_add' %}" class="btn btn-ghost">＋ Add Card</a>
+		</div>
+	</div>
+
+	<!-- Recent Activity -->
+	{% if recent_sessions %}
+	<div class="card">
+		<div style="font-weight:700;margin-bottom:14px">Recent Activity</div>
+		<div>
+			{% for session in recent_sessions %}
+			<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)">
+				<span style="font-size:20px">{{ session.is_correct|yesno:'✅,❌' }}</span>
+				<div style="flex:1">
+					<div style="font-size:14px;font-weight:500">{{ session.question.text|truncatechars:60 }}</div>
+					<div style="font-size:12px;color:var(--muted)">{{ session.answered_on }}</div>
+				</div>
+				<a href="{% url 'practice' session.question.pk %}" class="btn btn-ghost btn-sm">Practice</a>
+			</div>
+			{% endfor %}
+		</div>
+	</div>
+	{% endif %}
+</div>
+{% endblock %}

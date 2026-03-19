@@ -1,0 +1,55 @@
+{% extends 'quiz/base.html' %}
+{% block title %}My Sets – FlashCard{% endblock %}
+{% block content %}
+<div class="page-wrap">
+	<div class="page-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+		<div>
+			<h1>📚 Flashcard Sets</h1>
+			<p>Organize your cards by topic or subject</p>
+		</div>
+		<a href="{% url 'flashcard_set_create' %}" class="btn btn-primary">＋ New Set</a>
+	</div>
+
+	{% if sets %}
+	<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px">
+		{% for s in sets %}
+		<a href="{% url 'flashcard_set_detail' s.pk %}" style="text-decoration:none">
+			<div class="card" style="padding:0;overflow:hidden;cursor:pointer;position:relative">
+				<!-- Color stripe -->
+				<div style="height:6px;background:{{ s.color }}"></div>
+				<div style="padding:22px">
+					<div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px">
+						<div>
+							<div style="width:42px;height:42px;border-radius:12px;background:{{ s.color }}22;display:flex;align-items:center;justify-content:center;font-size:20px;margin-bottom:10px">📂</div>
+							<div style="font-weight:700;font-size:17px">{{ s.name }}</div>
+							{% if s.description %}
+							<div style="color:var(--text2);font-size:13px;margin-top:4px">{{ s.description|truncatechars:60 }}</div>
+							{% endif %}
+						</div>
+					</div>
+					<div style="display:flex;gap:12px;align-items:center">
+						<span style="font-size:13px;color:var(--text2)">🃏 {{ s.card_count }} card{{ s.card_count|pluralize }}</span>
+						<span style="font-size:13px;color:var(--accent-red)">⏰ {{ s.due_count }} due</span>
+					</div>
+					<div style="margin-top:14px;display:flex;gap:8px">
+						<span class="btn btn-primary btn-sm" style="pointer-events:none">Open</span>
+						<form action="{% url 'flashcard_set_delete' s.pk %}" method="post" style="display:inline" onclick="event.stopPropagation()" onsubmit="return confirm('Delete set and all cards?')">
+							{% csrf_token %}
+							<button type="submit" class="btn btn-danger btn-sm">Delete</button>
+						</form>
+					</div>
+				</div>
+			</div>
+		</a>
+		{% endfor %}
+	</div>
+	{% else %}
+	<div class="card" style="text-align:center;padding:56px">
+		<div style="font-size:56px;margin-bottom:12px">📭</div>
+		<div style="font-weight:700;font-size:18px;margin-bottom:8px">No sets yet</div>
+		<div style="color:var(--text2);margin-bottom:20px">Create a set to group your flashcards by topic.</div>
+		<a href="{% url 'flashcard_set_create' %}" class="btn btn-primary">＋ Create First Set</a>
+	</div>
+	{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,138 @@
+{% extends 'quiz/base.html' %}
+{% block title %}AI Generator – FlashCard{% endblock %}
+{% block content %}
+<div class="page-wrap" style="max-width:800px">
+    <div class="page-header">
+        <h1>✨ AI Flashcard Generator</h1>
+        <p class="text-muted">Enter a topic or paste text to generate high-quality flashcards instantly.</p>
+    </div>
+
+    <div class="card" style="margin-bottom:24px">
+        <div class="form-group">
+            <label for="topic">Topic or Source Text</label>
+            <textarea id="topic" class="form-control" rows="5" placeholder="e.g. 'Photosynthesis process' or 'Common French greetings'"></textarea>
+        </div>
+        <div class="form-group">
+            <label for="category-select">Save to Set (Optional)</label>
+            <select id="category-select" class="form-control">
+                <option value="">-- No Set --</option>
+                {% for fs in sets %}
+                <option value="{{ fs.pk }}">{{ fs.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button id="generate-btn" class="btn btn-primary" style="width:100%;padding:14px;font-size:1.1rem">
+            Generate Flashcards
+        </button>
+    </div>
+
+    <div id="loading" style="display:none;text-align:center;padding:40px">
+        <div class="spinner"></div>
+        <p style="margin-top:16px">AI is brainstorming cards for you...</p>
+    </div>
+
+    <div id="results-container" style="display:none">
+        <h3>Generated Cards</h3>
+        <div id="cards-list"></div>
+        <button id="save-btn" class="btn btn-success" style="width:100%;margin-top:24px;padding:14px">
+            Save All to My Flashcards
+        </button>
+    </div>
+</div>
+
+<style>
+    .generated-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 16px;
+        animation: fadeIn 0.4s ease-out forwards;
+    }
+    .generated-card .q { font-weight: 600; color: var(--primary); margin-bottom: 8px; }
+    .spinner {
+        width: 40px; height: 40px; border: 4px solid var(--border);
+        border-top: 4px solid var(--primary); border-radius: 50%;
+        animation: spin 1s linear infinite; margin: 0 auto;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+</style>
+
+<script>
+    let currentCards = [];
+    const generateBtn = document.getElementById('generate-btn');
+    const saveBtn = document.getElementById('save-btn');
+    const loading = document.getElementById('loading');
+    const results = document.getElementById('results-container');
+    const cardsList = document.getElementById('cards-list');
+
+    generateBtn.onclick = async () => {
+        const topic = document.getElementById('topic').value;
+        if (!topic) return alert('Please enter a topic');
+
+        generateBtn.disabled = true;
+        loading.style.display = 'block';
+        results.style.display = 'none';
+        cardsList.innerHTML = '';
+
+        try {
+            const formData = new FormData();
+            formData.append('topic', topic);
+            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+            const res = await fetch('{% url "ai_generate_ajax" %}', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await res.json();
+            
+            if (data.error) throw new Error(data.error);
+
+            currentCards = data.cards;
+            currentCards.forEach((card, i) => {
+                const div = document.createElement('div');
+                div.className = 'generated-card';
+                div.innerHTML = `
+                    <div class="q">Q: ${card.question}</div>
+                    <div class="a">A: ${card.answer}</div>
+                `;
+                cardsList.appendChild(div);
+            });
+
+            results.style.display = 'block';
+        } catch (err) {
+            alert('Error: ' + err.message);
+        } finally {
+            loading.style.display = 'none';
+            generateBtn.disabled = false;
+        }
+    };
+
+    saveBtn.onclick = async () => {
+        const setId = document.getElementById('category-select').value;
+        saveBtn.disabled = true;
+        saveBtn.innerText = 'Saving...';
+
+        try {
+            const formData = new FormData();
+            formData.append('cards', JSON.stringify(currentCards));
+            formData.append('set_id', setId);
+            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+            const res = await fetch('{% url "ai_save_generated" %}', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await res.json();
+            if (data.success) {
+                alert(`Successfully saved ${data.count} cards!`);
+                window.location.href = setId ? `/sets/${setId}/` : '/';
+            }
+        } catch (err) {
+            alert('Save failed: ' + err.message);
+            saveBtn.disabled = false;
+            saveBtn.innerText = 'Save All';
+        }
+    };
+</script>
+{% endblock %}

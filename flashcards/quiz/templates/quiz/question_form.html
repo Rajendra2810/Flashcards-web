@@ -1,0 +1,151 @@
+{% extends 'quiz/base.html' %}
+{% block title %}{% if edit %}Edit{% else %}Add{% endif %} Card – FlashCard{% endblock %}
+{% block content %}
+<div class="page-wrap">
+	<div style="max-width:780px;margin:0 auto">
+		<div class="page-header">
+			<h1>{% if edit %}✏️ Edit Card{% else %}➕ Add Flashcard{% endif %}</h1>
+			<p>{% if edit %}Update your flashcard details{% else %}Create a new flashcard for your study deck{% endif %}</p>
+		</div>
+
+		<div class="card">
+			{% if form.errors %}
+			<div class="alert alert-error" style="margin-bottom:20px">
+				<strong>Please fix the following:</strong>
+				<ul style="margin:8px 0 0 18px">
+					{% for f,errs in form.errors.items %}{% for e in errs %}<li>{{ f|title }}: {{ e }}</li>{% endfor %}{% endfor %}
+					{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}
+				</ul>
+			</div>
+			{% endif %}
+
+			<form method="post" enctype="multipart/form-data" id="questionForm">
+				{% csrf_token %}
+
+				<div class="form-row" style="margin-bottom:20px">
+					<div class="form-group" style="margin:0">
+						<label>Category <span style="color:var(--muted);font-weight:400">(optional)</span></label>
+						{{ form.category }}
+					</div>
+					<div class="form-group" style="margin:0">
+						<label>Question Type</label>
+						{{ form.type }}
+					</div>
+				</div>
+
+				<div class="form-group">
+					<label>Question / Front of Card</label>
+					{{ form.text }}
+				</div>
+
+				<hr class="divider">
+
+				<!-- Text Answer -->
+				<div id="section-text" style="display:none">
+					<div class="form-group">
+						<label>Answer (Back of Card)</label>
+						{{ form.answer_text }}
+					</div>
+				</div>
+
+				<!-- MCQ -->
+				<div id="section-mcq" style="display:none">
+					<div class="form-row" style="margin-bottom:16px">
+						<div>
+							<label>Option A</label>
+							{{ form.option_a }}
+						</div>
+						<div>
+							<label>Option B</label>
+							{{ form.option_b }}
+						</div>
+						<div>
+							<label>Option C</label>
+							{{ form.option_c }}
+						</div>
+						<div>
+							<label>Option D</label>
+							{{ form.option_d }}
+						</div>
+					</div>
+					<div class="form-group" style="max-width:240px">
+						<label>Correct Option</label>
+						{{ form.correct_option }}
+					</div>
+				</div>
+
+				<hr class="divider">
+
+				<!-- Media -->
+				<div style="margin-bottom:16px">
+					<div style="font-weight:700;margin-bottom:14px;font-size:15px">📎 Media Attachments <span style="color:var(--muted);font-weight:400;font-size:13px">(optional)</span></div>
+					<div class="form-row">
+						<div>
+							<label style="font-size:13px">Question Image</label>
+							{{ form.question_image }}
+							<div id="prev_qi"></div>
+						</div>
+						<div>
+							<label style="font-size:13px">Answer Image</label>
+							{{ form.answer_image }}
+							<div id="prev_ai"></div>
+						</div>
+						<div>
+							<label style="font-size:13px">Question Audio</label>
+							{{ form.question_audio }}
+							<div id="prev_qa"></div>
+						</div>
+						<div>
+							<label style="font-size:13px">Answer Audio</label>
+							{{ form.answer_audio }}
+							<div id="prev_aa"></div>
+						</div>
+					</div>
+				</div>
+
+				<div style="display:flex;gap:12px;margin-top:28px">
+					<button type="submit" class="btn btn-primary" style="flex:1;padding:14px;font-size:15px">
+						{% if edit %}Save Changes{% else %}Add Flashcard{% endif %}
+					</button>
+					<a href="{% url 'question_list' %}" class="btn btn-ghost">Cancel</a>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+	const typeSelect=document.getElementById('id_type');
+	const secText=document.getElementById('section-text');
+	const secMcq=document.getElementById('section-mcq');
+	function toggle(){
+		const v=typeSelect.value;
+		secText.style.display=v==='text'?'block':'none';
+		secMcq.style.display=v==='mcq'?'block':'none';
+	}
+	typeSelect.addEventListener('change',toggle); toggle();
+
+	// Media previews
+	function bindPreview(name,id,type){
+		const inp=document.querySelector(`input[name="${name}"]`);
+		const con=document.getElementById(id);
+		if(!inp||!con) return;
+		inp.addEventListener('change',()=>{
+			con.innerHTML='';
+			const f=inp.files&&inp.files[0]; if(!f) return;
+			const url=URL.createObjectURL(f);
+			let el;
+			if(type==='img'){el=document.createElement('img');el.src=url;}
+			else{el=document.createElement(type);el.src=url;el.controls=true;}
+			el.style.cssText='max-width:100%;border-radius:10px;margin-top:10px';
+			con.appendChild(el);
+		});
+	}
+	bindPreview('question_image','prev_qi','img');
+	bindPreview('answer_image','prev_ai','img');
+	bindPreview('question_audio','prev_qa','audio');
+	bindPreview('answer_audio','prev_aa','audio');
+});
+</script>
+{% endblock %}

@@ -1,0 +1,133 @@
+{% extends 'quiz/base.html' %}
+{% block title %}Quiz Mode – FlashCard{% endblock %}
+{% block content %}
+<div class="page-wrap" style="max-width:680px">
+	<div class="page-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+		<div>
+			<h1>🎯 Quiz Mode</h1>
+			<p>Test your knowledge with multiple-choice questions</p>
+		</div>
+		<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+			<!-- Category filter -->
+			<form method="get" style="display:flex;gap:8px;align-items:center">
+				<select name="cat" class="form-control" style="width:auto">
+					<option value="">All Categories</option>
+					{% for c in categories %}
+					<option value="{{ c.pk }}" {% if cat_id == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+					{% endfor %}
+				</select>
+				<button type="submit" class="btn btn-ghost btn-sm">Filter</button>
+			</form>
+			<a href="{% url 'quiz_reset' %}" class="btn btn-ghost btn-sm">🔄 Reset</a>
+		</div>
+	</div>
+
+	<!-- Score bar -->
+	<div class="card" style="padding:16px 20px;margin-bottom:20px">
+		<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+			<span style="font-weight:600">Score</span>
+			<span style="font-weight:800;font-size:20px;color:var(--accent)" id="scoreDisplay">{{ score }} / {{ answered }}</span>
+		</div>
+		<div class="progress-bar-wrap">
+			<div class="progress-bar-fill" id="scoreBar"
+				style="width:{% if answered > 0 %}{{ score|floatformat:0 }}{% else %}0{% endif %}%;background:linear-gradient(90deg,#6366f1,#10b981)">
+			</div>
+		</div>
+	</div>
+
+	<!-- Question card -->
+	<div class="card" id="questionCard">
+		<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:10px">Question</div>
+		<div style="font-size:20px;font-weight:700;margin-bottom:24px;line-height:1.4">
+			{{ question.text }}
+		</div>
+		{% if question.question_image %}
+		<img src="{{ question.question_image.url }}" style="max-width:100%;border-radius:12px;margin-bottom:20px" />
+		{% endif %}
+
+		<!-- Choices -->
+		<div id="choicesWrap">
+			{% for label, text in choices %}
+			<button class="choice-btn" data-label="{{ label }}"
+				onclick="submitAnswer('{{ label }}', '{{ correct_label }}', {{ question.pk }})">
+				<span style="font-weight:700;margin-right:10px;text-transform:uppercase">{{ label }}.</span>{{ text }}
+			</button>
+			{% endfor %}
+		</div>
+
+		<!-- Feedback (hidden initially) -->
+		<div id="feedback" style="display:none;margin-top:18px">
+			<div id="feedbackMsg" style="font-size:16px;font-weight:700;margin-bottom:14px"></div>
+			<div style="display:flex;gap:10px;margin-bottom:14px">
+				<a href="{% url 'quiz_mode' %}{% if cat_id %}?cat={{ cat_id }}{% endif %}" class="btn btn-primary" style="flex:1">→ Next Question</a>
+				<button id="aiExplainBtn" class="btn btn-ghost" style="border-color:var(--primary);color:var(--primary)">✨ Explain with AI</button>
+			</div>
+			
+			<div id="aiExplanation" style="display:none;padding:14px;background:var(--bg2);border-radius:12px;border:1px solid var(--primary);font-size:14px;line-height:1.6">
+				<div style="font-weight:700;color:var(--primary);margin-bottom:6px">🤖 AI Insight</div>
+				<div id="aiExplainContent"></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<script>
+const csrfToken='{{ csrf_token }}';
+
+function submitAnswer(chosen, correct, pk){
+	// Disable all buttons
+	document.querySelectorAll('.choice-btn').forEach(b=>b.disabled=true);
+
+	// Highlight right/wrong
+	document.querySelectorAll('.choice-btn').forEach(b=>{
+		if(b.dataset.label===correct) b.classList.add('correct');
+		else if(b.dataset.label===chosen && chosen!==correct) b.classList.add('wrong');
+	});
+
+	// AJAX submit
+	fetch(`/quiz/answer/${pk}/`,{
+		method:'POST',
+		headers:{'X-Requested-With':'XMLHttpRequest','X-CSRFToken':csrfToken,
+			'Content-Type':'application/x-www-form-urlencoded'},
+		body:`answer=${encodeURIComponent(chosen)}&correct_label=${encodeURIComponent(correct)}`
+	}).then(r=>r.json()).then(d=>{
+		const fb=document.getElementById('feedback');
+		const msg=document.getElementById('feedbackMsg');
+		const bar=document.getElementById('scoreBar');
+		const score=document.getElementById('scoreDisplay');
+
+		msg.textContent=d.is_correct?'🎉 Correct!':'❌ Incorrect — the correct answer was: '+correct.toUpperCase();
+		msg.style.color=d.is_correct?'#10b981':'#ef4444';
+		fb.style.display='block';
+
+		score.textContent=d.score+' / '+d.answered;
+		const pct=d.answered>0?Math.round(d.score/d.answered*100):0;
+		bar.style.width=pct+'%';
+
+		if(d.is_correct) {
+			window.flashFx && window.flashFx.fireConfetti(40);
+			document.getElementById('aiExplainBtn').style.display = 'none';
+		} else {
+			const btn = document.getElementById('aiExplainBtn');
+			btn.style.display = 'inline-flex';
+			btn.onclick = async () => {
+				const expDiv = document.getElementById('aiExplanation');
+				const expContent = document.getElementById('aiExplainContent');
+				expDiv.style.display = 'block';
+				expContent.innerHTML = '<em>Consulting AI tutor...</em>';
+				
+				try {
+					const formData = new FormData();
+					formData.append('question_id', pk);
+					formData.append('user_answer', chosen);
+					formData.append('csrfmiddlewaretoken', csrfToken);
+					const res = await fetch('{% url "ai_explain_ajax" %}', { method: 'POST', body: formData });
+					const data = await res.json();
+					expContent.innerText = data.explanation;
+				} catch(e) { expContent.innerText = "Error fetching AI explanation."; }
+			};
+		}
+	});
+}
+</script>
+{% endblock %}
